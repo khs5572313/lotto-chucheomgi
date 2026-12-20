@@ -9,4 +9,7 @@ if errorlevel 1 (
   echo 잠시 뒤 이 파일을 다시 실행하세요.
   pause
 )
+echo 휴대폰 앱에도 올리는 중입니다...
+git add data/draws.json docs 로또추첨기.html
+git diff --cached --quiet || (git commit -q -m "당첨 번호 업데이트" && git push -q origin main)
 start "" "로또추첨기.html"
