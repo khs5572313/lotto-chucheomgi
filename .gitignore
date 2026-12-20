@@ -1,3 +1,4 @@
 __pycache__/
 data/update.log
 *.tmp
+data/fetch.log
