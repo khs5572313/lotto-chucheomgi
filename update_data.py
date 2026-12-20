@@ -182,6 +182,15 @@ def build():
 
 
 if __name__ == "__main__":
+    if "--check" in sys.argv:   # 사이트에 닿는지만 확인(가장 최근 회차를 받아 저장된 값과 비교)
+        draws = load(); last = max(draws)
+        try:
+            d = fetch(last, tries=2)
+        except FetchError as e:
+            print("연결 실패:", e); sys.exit(1)
+        same = d is not None and d["n"] == draws[last]["n"] and d["b"] == draws[last]["b"]
+        print(f"연결 확인: {last}회 {'일치' if same else '불일치'}", d and d["n"], d and d["b"])
+        sys.exit(0 if same else 1)
     ok = True
     if "--build" not in sys.argv:
         ok = update()
