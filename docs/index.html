@@ -59,6 +59,12 @@ input[type=number]{width:110px}
 .c1{background:var(--b1)}.c2{background:var(--b2)}.c3{background:var(--b3)}.c4{background:var(--b4)}.c5{background:var(--b5)}
 .balls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .plus{font-weight:800;color:var(--sub);font-size:20px;margin:0 2px}
+.multi{margin-top:12px;display:grid;gap:8px}
+.multi .g{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;background:#f3f6fb}
+.multi .g.now{outline:2px solid #3b6fd8}
+.multi .gl{font-weight:800;width:22px;color:#123}
+.multi .ball{width:34px;height:34px;font-size:14px}
+.multi .gb{font-size:13px;color:var(--sub)}
 .bonus-label{font-size:12px;color:var(--sub);display:block;text-align:center;margin-top:2px}
 /* 추첨기 */
 .stage{position:relative;background:linear-gradient(#1d2b4f,#0f1830);border-radius:var(--radius);overflow:hidden}
@@ -176,9 +182,18 @@ footer{max-width:1100px;margin:0 auto;padding:0 20px 30px;color:var(--sub);font-
             <option value="0">바로 결과만</option>
           </select>
         </div>
+        <div class="row" style="margin-bottom:12px" id="gamesRow">
+          <label for="games">게임 수</label>
+          <select id="games">
+            <option value="1" selected>1게임</option>
+            <option value="3">3게임 연속</option>
+            <option value="5">5게임 연속</option>
+          </select>
+        </div>
         <div class="row">
           <button class="btn primary" id="startBtn">추첨 시작</button>
           <button class="btn" id="resetBtn">다시 섞기</button>
+          <button class="btn" id="stopBtn" hidden>연속 추첨 멈추기</button>
         </div>
         <p class="muted" id="modeNote" style="margin-top:10px">새로 추첨은 컴퓨터의 암호용 난수로 공을 뽑습니다. 매번 결과가 다릅니다.</p>
       </div>
@@ -186,6 +201,12 @@ footer{max-width:1100px;margin:0 auto;padding:0 20px 30px;color:var(--sub);font-
         <h2 id="drawResultTitle">추첨 결과</h2>
         <div class="balls" id="drawResultBalls"></div>
         <div id="drawResultMore" class="muted" style="margin-top:10px"></div>
+        <div class="multi" id="multiList" hidden></div>
+        <div class="row" style="margin-top:10px" id="multiBtns" hidden>
+          <button class="btn" id="multiSaveBtn">이 번호들 보관함에 저장</button>
+          <button class="btn" id="multiCopyBtn">번호 복사</button>
+          <span class="muted" id="multiMsg"></span>
+        </div>
       </div>
     </div>
     <div>
@@ -672,7 +693,10 @@ function kick() { cancelAnimationFrame(raf); lastT = performance.now(); raf = re
 // 탭이 가려지면 그림 그리기(rAF)가 멈춘다. 그래도 추첨이 끝까지 가도록 0.25초마다 대신 진행.
 setInterval(() => { if (running && performance.now() - lastFrame > 400) loop(performance.now()); }, 250);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && (running || airPower > 0)) kick(); });
-function setStatus(s) { $("#status").textContent = s; }
+function setStatus(s) { $("#status").textContent = (series && series.total > 1 ? `${series.cur}/${series.total}게임 · ` : "") + s; }
+// 연속 추첨(3·5게임): 한 게임이 끝나면 잠깐 쉬고 구슬을 다시 넣어 다음 게임을 뽑는다
+let series = null;
+const GL = "ABCDE";
 
 function currentTarget() {
   const mode = document.querySelector("input[name=mode]:checked").value;
@@ -688,9 +712,18 @@ function currentTarget() {
 
 let curInfo = null;
 function start() {
-  const tg = currentTarget(); if (!tg) return;
+  if (running || (series && series.timer)) return;
+  const replay = document.querySelector("input[name=mode]:checked").value === "replay";
+  series = { total: replay ? 1 : +$("#games").value, cur: 0, done: [], stop: false, timer: 0 };
+  $("#multiList").hidden = $("#multiBtns").hidden = true; $("#multiMsg").textContent = "";
+  $("#stopBtn").hidden = series.total === 1;
+  startGame();
+}
+function startGame() {
+  series.timer = 0; series.cur++;
+  const tg = currentTarget(); if (!tg) { endSeries(); return; }
   curInfo = tg; target = tg.nums; speedK = +$("#speed").value;
-  initBalls(); renderTray(); $("#drawResultCard").hidden = true;
+  initBalls(); renderTray(); if (series.cur === 1) $("#drawResultCard").hidden = true;
   $("#startBtn").disabled = true;
   if (speedK === 0 || reduceMotion) {           // 바로 결과
     drawnList = target.slice();
@@ -700,8 +733,19 @@ function start() {
   running = true; phase = "mix"; timer = 0; mixLeft = 5.5; setStatus("공기를 넣어 구슬을 섞는 중…"); wind(true);
   kick();
 }
+function endSeries() {
+  if (series) { clearTimeout(series.timer); series.timer = 0; }
+  $("#startBtn").disabled = false; $("#stopBtn").hidden = true;
+}
+function renderMulti() {
+  const s = series; if (!s || s.total === 1) return;
+  $("#multiList").innerHTML = s.done.map((g, i) =>
+    `<div class="g${i === s.done.length - 1 ? " now" : ""}"><span class="gl">${GL[i]}</span>${g.main.map(n => ballHTML(n)).join("")}<span class="gb">보너스 ${g.bonus}</span></div>`).join("") +
+    (s.done.length < s.total && !s.stop ? `<div class="g muted"><span class="gl">${GL[s.done.length]}</span>다음 게임 준비 중…</div>` : "");
+  $("#multiList").hidden = false; $("#multiBtns").hidden = s.done.length < s.total && !s.stop;
+}
 function finish() {
-  running = false; $("#startBtn").disabled = false; wind(false);
+  running = false; wind(false);
   const main = drawnList.slice(0, 6).sort((a, b) => a - b), bonus = drawnList[6];
   const instant = speedK === 0 || reduceMotion;
   setTimeout(() => {
@@ -720,14 +764,43 @@ function finish() {
       `이 번호를 1회부터 샀다면: ${["1등", "2등", "3등", "4등", "5등"].map((r, i) => `${r} ${hits.cnt[i + 1]}번`).join(" · ")}`;
   }
   $("#drawResultCard").hidden = false;
+  const s = series; s.done.push({ main, bonus });
+  if (s.total > 1) {
+    $("#drawResultTitle").textContent = `새로 추첨한 번호 · ${s.done.length}/${s.total}게임`;
+    $("#drawResultBalls").innerHTML = ""; $("#drawResultMore").innerHTML = "";
+    renderMulti();
+  }
+  if (s.done.length < s.total && !s.stop) {
+    s.timer = setTimeout(() => { if (series === s && !s.stop) startGame(); }, instant ? 600 : 3200);
+  } else {
+    if (s.total > 1) $("#drawResultTitle").textContent = `새로 추첨한 번호 · ${s.done.length}게임`;
+    endSeries();
+  }
 }
+$("#stopBtn").addEventListener("click", () => {
+  if (!series) return; series.stop = true; $("#stopBtn").hidden = true;
+  if (!running) { endSeries(); renderMulti(); if (series.done.length) $("#drawResultTitle").textContent = `새로 추첨한 번호 · ${series.done.length}게임`; }
+  else setStatus("이번 게임까지만 뽑고 멈춥니다…");
+});
+$("#multiSaveBtn").addEventListener("click", () => {
+  if (!series || !series.done.length) return;
+  addSaved(series.done.map(g => g.main), "연속 추첨");
+  $("#multiMsg").textContent = `${+$("#saveRound").value || NEXT_NO}회로 ${series.done.length}게임을 보관함에 저장했습니다(내 번호 확인 탭).`;
+});
+$("#multiCopyBtn").addEventListener("click", async () => {
+  if (!series || !series.done.length) return;
+  const txt = series.done.map((g, i) => `${GL[i]} ${g.main.join(" ")}`).join("\n");
+  try { await navigator.clipboard.writeText(txt); $("#multiMsg").textContent = "복사했습니다."; } catch { prompt("아래 번호를 복사하세요.", txt.replace(/\n/g, " / ")); }
+});
 $("#startBtn").addEventListener("click", start);
 $("#resetBtn").addEventListener("click", () => {
   if (running) return;
+  endSeries(); series = null; $("#multiList").hidden = $("#multiBtns").hidden = true;
   curInfo = null; initBalls(); renderTray(); $("#drawResultCard").hidden = true; setStatus("구슬을 다시 넣었습니다. 시작 단추를 누르세요.");
   idleUntil = performance.now() + 2500; kick();
 });
 document.querySelectorAll("input[name=mode]").forEach(r => r.addEventListener("change", () => {
+  $("#gamesRow").hidden = document.querySelector("input[name=mode]:checked").value === "replay";
   $("#modeNote").textContent = r.value === "replay" && r.checked ? "입력한 회차의 실제 당첨 번호가 구슬로 나옵니다." : "새로 추첨은 컴퓨터의 암호용 난수로 공을 뽑습니다. 매번 결과가 다릅니다.";
 }));
 $("#replayNo").value = LAST.no; $("#replayNo").max = LAST.no;
