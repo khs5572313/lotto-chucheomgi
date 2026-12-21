@@ -172,7 +172,7 @@ footer{max-width:1100px;margin:0 auto;padding:0 20px 30px;color:var(--sub);font-
           <label for="speed">속도</label>
           <select id="speed">
             <option value="1">방송처럼 (약 1분)</option>
-            <option value="2.4" selected>빠르게 (약 25초)</option>
+            <option value="4.5" selected>빠르게 (약 15초)</option>
             <option value="0">바로 결과만</option>
           </select>
         </div>
@@ -433,7 +433,7 @@ const RAIL_Y = 664, SLOT0 = 120, SLOT_GAP = 2 * BR + 10;
 const slotX = i => SLOT0 + i * SLOT_GAP + (i === 6 ? 14 : 0);
 const RAIL_PATH = [ { x: CX + 36, y: CAP.y + 4 }, { x: CX + 120, y: CAP.y + 26 }, { x: CX + R + 40, y: CY - R + 70 },
   { x: CX + R + 72, y: CY + 20 }, { x: CX + R + 72, y: RAIL_Y - 34 }, { x: CX + R + 44, y: RAIL_Y } ];
-let balls = [], running = false, phase = "idle", drawnList = [], target = [], speedK = 2.4, raf = 0, lastT = 0;
+let balls = [], running = false, phase = "idle", drawnList = [], target = [], speedK = 4.5, raf = 0, lastT = 0;
 let pulling = null, airPower = 0, timer = 0, mixLeft = 0, idleUntil = 0, lastFrame = 0;
 let cam = { x: CAP.x, y: CAP.y + 70, z: 2.1 };
 const ORD = ["첫", "두", "세", "네", "다섯", "여섯"];
